@@ -1,6 +1,7 @@
+import inspect
 import io
 from abc import ABCMeta
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING, Any, Generic, Optional, Protocol, TypeVar
 
 try:
@@ -148,19 +149,33 @@ class DirtyEquals(Generic[T], metaclass=DirtyEqualsMeta):
         # for DirtyEquals objects. So this method needs to follow the same pattern as __repr__.
         # We check that the protected _format method actually exists
         # to be safe and to make linters happy.
-        if self._was_equal and hasattr(pprinter, '_format'):
-            pprinter._format(self._other, stream, *args, **kwargs)
+        format_fn: Any = getattr(pprinter, '_format', None)
+        if self._was_equal and format_fn is not None:
+            format_fn(self._other, stream, *args, **kwargs)
         else:
             stream.write(repr(self))  # i.e. self._repr_ne() (for now)
+
+    def _pprint_format_iter(self, pprinter: PrettyPrinter, *args: Any, **kwargs: Any) -> Iterator[str]:
+        format_fn: Any = getattr(pprinter, '_format', None)
+        if self._was_equal and format_fn is not None:
+            yield from format_fn(self._other, *args, **kwargs)
+        else:
+            yield repr(self)
 
 
 # Patch pprint to call _pprint_format for DirtyEquals objects
 # Check that the protected attribute _dispatch exists to be safe and to make linters happy.
 # The reason we modify _dispatch rather than _format
 # is that pytest sometimes uses a subclass of PrettyPrinter which overrides _format.
-if hasattr(PrettyPrinter, '_dispatch'):  # pragma: no branch
-    PrettyPrinter._dispatch[DirtyEquals.__repr__] = lambda pprinter, obj, *args, **kwargs: obj._pprint_format(
-        pprinter, *args, **kwargs
+_dispatch: Any = getattr(PrettyPrinter, '_dispatch', None)
+if _dispatch is not None:  # pragma: no branch
+    _pprint_method: Any = (
+        DirtyEquals._pprint_format_iter
+        if inspect.isgeneratorfunction(getattr(PrettyPrinter, '_format', None))
+        else DirtyEquals._pprint_format
+    )
+    _dispatch[DirtyEquals.__repr__] = lambda pprinter, obj, *args, **kwargs: _pprint_method(
+        obj, pprinter, *args, **kwargs
     )
 
 
