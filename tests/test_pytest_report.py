@@ -1,3 +1,12 @@
+import pytest
+
+FULL_DIFF_HEADER = (
+    'E         Full diff: (-: missing in left side, +: extra in left side)'
+    if pytest.version_tuple >= (9, 2)
+    else 'E         Full diff:'
+)
+
+
 def test_anything_diff(pytester):
     # see https://github.com/samuelcolvin/dirty-equals/issues/108
     pytester.makepyfile("""
@@ -10,6 +19,33 @@ def test_dirty_equals_1():
 """)
     result = pytester.runpytest('-vv')
 
+    if pytest.version_tuple >= (9, 1):
+        diff_body = [
+            "E               'id': 1,",
+            "E         -     'name': 'BBB',",
+            'E         ?              ^^^',
+            "E         +     'name': 'AAA',",
+            'E         ?              ^^^',
+            "E               'anything': [",
+            'E                   1,',
+            'E                   2,',
+            'E                   3,',
+            'E               ],',
+        ]
+    else:
+        diff_body = [
+            "E               'anything': [",
+            'E                   1,',
+            'E                   2,',
+            'E                   3,',
+            'E               ],',
+            "E               'id': 1,",
+            "E         -     'name': 'BBB',",
+            'E         ?              ^^^',
+            "E         +     'name': 'AAA',",
+            'E         ?              ^^^',
+        ]
+
     assert [line for line in result.outlines if line.startswith('E ')] == [
         "E       AssertionError: assert {'id': 1, 'name': 'AAA', 'anything': [1, "
         "2, 3]} == {'id': 1, 'name': 'BBB', 'anything': AnyThing()}",
@@ -19,18 +55,9 @@ def test_dirty_equals_1():
         'E         Differing items:',
         "E         {'name': 'AAA'} != {'name': 'BBB'}",
         'E         ',
-        'E         Full diff:',
+        FULL_DIFF_HEADER,
         'E           {',
-        "E               'anything': [",
-        'E                   1,',
-        'E                   2,',
-        'E                   3,',
-        'E               ],',
-        "E               'id': 1,",
-        "E         -     'name': 'BBB',",
-        'E         ?              ^^^',
-        "E         +     'name': 'AAA',",
-        'E         ?              ^^^',
+        *diff_body,
         'E           }',
     ]
 
@@ -71,7 +98,7 @@ def test():
         'E         ',
         'E         At index 3 diff: 3 != 0',
         'E         ',
-        'E         Full diff:',
+        FULL_DIFF_HEADER,
         'E           (',
         'E               [',
         "E                   'ddsdsdads ',",

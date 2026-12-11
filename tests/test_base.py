@@ -1,3 +1,4 @@
+import io
 import platform
 from functools import singledispatch
 
@@ -224,3 +225,29 @@ def test_singledispatch():
         return 'IsStr'
 
     assert dispatch(IsStr()) == 'IsStr'
+
+
+def test_pprint_format_stream_and_iter():
+    class StreamPrinter:
+        def _format(self, obj, stream, *args, **kwargs):
+            stream.write(repr(obj))
+
+    class IterPrinter:
+        def _format(self, obj, *args, **kwargs):
+            yield repr(obj)
+
+    matched = IsStr()
+    assert 'hello' == matched
+    unmatched = IsStr()
+    assert 1 != unmatched
+
+    stream = io.StringIO()
+    matched._pprint_format(StreamPrinter(), stream)
+    assert stream.getvalue() == "'hello'"
+
+    stream = io.StringIO()
+    unmatched._pprint_format(StreamPrinter(), stream)
+    assert stream.getvalue() == 'IsStr()'
+
+    assert ''.join(matched._pprint_format_iter(IterPrinter())) == "'hello'"
+    assert ''.join(unmatched._pprint_format_iter(IterPrinter())) == 'IsStr()'
