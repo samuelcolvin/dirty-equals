@@ -169,13 +169,13 @@ class DirtyEquals(Generic[T], metaclass=DirtyEqualsMeta):
 # is that pytest sometimes uses a subclass of PrettyPrinter which overrides _format.
 _dispatch: Any = getattr(PrettyPrinter, '_dispatch', None)
 if _dispatch is not None:  # pragma: no branch
-    _pprint_method: Any = (
-        DirtyEquals._pprint_format_iter
+    _pprint_method_name = (
+        '_pprint_format_iter'
         if inspect.isgeneratorfunction(getattr(PrettyPrinter, '_format', None))
-        else DirtyEquals._pprint_format
+        else '_pprint_format'
     )
-    _dispatch[DirtyEquals.__repr__] = lambda pprinter, obj, *args, **kwargs: _pprint_method(
-        obj, pprinter, *args, **kwargs
+    _dispatch[DirtyEquals.__repr__] = lambda pprinter, obj, *args, **kwargs: getattr(obj, _pprint_method_name)(
+        pprinter, *args, **kwargs
     )
 
 
