@@ -1,6 +1,22 @@
 import pytest
 
-from dirty_equals import IsDict, IsIgnoreDict, IsPartialDict, IsPositiveInt, IsStr, IsStrictDict
+from dirty_equals import (
+    AnyThing,
+    DirtyEquals,
+    FunctionCheck,
+    IsDict,
+    IsFalseLike,
+    IsIgnoreDict,
+    IsInt,
+    IsNegative,
+    IsOneOf,
+    IsPartialDict,
+    IsPositive,
+    IsPositiveInt,
+    IsStr,
+    IsStrictDict,
+)
+from dirty_equals._base import DirtyEqualsMeta
 
 
 @pytest.mark.parametrize(
@@ -141,3 +157,85 @@ def test_unhashable_value():
     a = {'a': 1}
     api_data = {'b': a, 'c': None}
     assert api_data == IsIgnoreDict(b=a)
+
+
+@pytest.mark.parametrize(
+    'matcher',
+    [
+        IsPositiveInt(),
+        IsInt(gt=0),
+        IsOneOf(1, 3),
+        IsInt | IsStr,
+        IsInt & IsPositive,
+        ~IsNegative,
+    ],
+)
+def test_ignore_callable_with_dirty_equals_instances(matcher):
+    seen = []
+
+    def is_even(v: int) -> bool:
+        seen.append(v)
+        return v % 2 == 0
+
+    assert {'a': 1, 'b': 2, 'c': 3, 'd': 4} == IsIgnoreDict(a=1, c=matcher).settings(ignore=is_even)
+    assert {'a': 1, 'b': 2, 'd': 4} != IsIgnoreDict(a=1, c=matcher).settings(ignore=is_even)
+    assert all(isinstance(v, int) for v in seen)
+
+
+@pytest.mark.parametrize(
+    'ignore,matcher,matching,missing_key',
+    [
+        ([''], IsStr(), {'a': 1, 'b': '', 'c': 'hi'}, {'a': 1, 'b': ''}),
+        ([0], IsInt(), {'a': 1, 'b': 0, 'c': 5}, {'a': 1, 'b': 0}),
+        ((0,), IsInt | IsStr, {'a': 1, 'b': 0, 'c': 'ok'}, {'a': 1, 'b': 0}),
+        ([None], IsOneOf(None, 1), {'a': 1, 'b': None, 'c': 1}, {'a': 1, 'b': None}),
+        ([0], IsFalseLike(), {'a': 1, 'b': 0, 'c': ''}, {'a': 1, 'b': 0}),
+    ],
+)
+def test_ignore_container_with_dirty_equals_instances(ignore, matcher, matching, missing_key):
+    expected = IsDict(a=1, c=matcher).settings(ignore=ignore)
+    assert matching == expected
+    assert missing_key != expected
+
+
+def test_ignore_container_does_not_evaluate_dirty_equals_matcher():
+    calls = []
+    matcher = FunctionCheck(lambda v: (calls.append(v), v == 'ok')[1])
+    expected = IsDict(a=1, b=matcher).settings(ignore=[None])
+    assert {'a': 1, 'c': None} != expected
+    assert calls == []
+    with pytest.raises(AttributeError):
+        _ = matcher.value
+    assert {'a': 1, 'b': 'ok', 'c': None} == expected
+    assert calls == ['ok']
+    assert matcher.value == 'ok'
+
+
+def test_ignore_custom_dirty_equals_metaclass_and_non_dirty_types():
+    class CustomMeta(DirtyEqualsMeta):
+        pass
+
+    class CustomDirty(DirtyEquals[int], metaclass=CustomMeta):
+        def equals(self, other: object) -> bool:
+            return other == 3
+
+    assert {'a': 1, 'b': 2, 'c': 3} == IsDict(a=1, c=CustomDirty).settings(ignore=lambda v: v % 2 == 0)
+    assert {'a': 1, 'b': 2, 'c': 3} == IsDict(a=1, c=CustomDirty()).settings(ignore=lambda v: v % 2 == 0)
+    assert {'a': 1, 'b': None, 'c': 'hi'} == IsDict(a=1, c=AnyThing()).settings(ignore=[None])
+    assert {'a': 1, 'b': type(None)} == IsDict(a=1).settings(ignore=[type(None)])
+    assert {'a': 1, 'b': int} == IsDict(a=1).settings(ignore={int})
+
+
+def test_ignore_value_with_custom_metaclass_blocking_mro():
+    class BlockingMroMeta(type):
+        def __getattribute__(cls, name: str) -> object:
+            if name == '__mro__':
+                raise RuntimeError('blocked __mro__')
+            return super().__getattribute__(name)
+
+    class CustomValue(metaclass=BlockingMroMeta):
+        pass
+
+    ignored_value = CustomValue()
+    assert {'a': 1, 'b': ignored_value} == IsDict(a=1).settings(ignore=[ignored_value])
+    assert {'a': 1, 'b': ignored_value} != IsDict(a=1).settings(ignore=[None])
