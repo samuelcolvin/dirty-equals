@@ -124,8 +124,9 @@ class IsDict(DirtyEquals[dict[Any, Any]]):
         return {k: v for k, v in d.items() if not self._ignore_value(v)}
 
     def _ignore_value(self, v: Any) -> bool:
-        # `isinstance(v, (DirtyEquals, DirtyEqualsMeta))` seems to always return `True` on pypy, no idea why
-        if type(v) in (DirtyEquals, DirtyEqualsMeta):
+        # Use `type.__subclasscheck__` directly: `isinstance(v, DirtyEquals)` invokes `ABCMeta.__subclasscheck__`,
+        # which on PyPy checks `DirtyEquals.__subclasses__()` via `==` and matches `AnyThing`.
+        if type.__subclasscheck__(DirtyEquals, type(v)) or type.__subclasscheck__(DirtyEqualsMeta, type(v)):
             return False
         elif callable(self.ignore):
             return self.ignore(v)
