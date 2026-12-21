@@ -30,6 +30,7 @@ from ._other import (
     IsHash,
     IsIP,
     IsJson,
+    IsMAC,
     IsPartialDataclass,
     IsStrictDataclass,
     IsUrl,
@@ -100,6 +101,7 @@ __all__ = (
     'IsUrl',
     'IsHash',
     'IsIP',
+    'IsMAC',
     # strings
     'IsStr',
     'IsBytes',
