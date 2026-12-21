@@ -384,6 +384,28 @@ class IsIP(DirtyEquals[IP]):
         return True
 
 
+class IsMAC(DirtyEquals[str]):
+    """
+    A class that checks if a value is a valid 48-bit MAC address, separated by colons, hyphens or dots.
+
+    ```py title="IsMAC"
+    from dirty_equals import IsMAC
+
+    assert '00:1a:2b:3c:4d:5e' == IsMAC
+    assert '00-1A-2B-3C-4D-5E' == IsMAC
+    assert '001a.2b3c.4d5e' == IsMAC
+    assert '00:1a:2b:3c:4d' != IsMAC
+    ```
+    """
+
+    def equals(self, other: Any) -> bool:
+        if not isinstance(other, str):
+            return False
+        octets = r'[a-fA-F0-9]{2}([:-])([a-fA-F0-9]{2}\1){4}[a-fA-F0-9]{2}'
+        dotted = r'[a-fA-F0-9]{4}(\.[a-fA-F0-9]{4}){2}'
+        return bool(re.fullmatch(f'{octets}|{dotted}', other))
+
+
 class IsDataclassType(DirtyEquals[Any]):
     """
     Checks that an object is a dataclass type.

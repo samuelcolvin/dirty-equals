@@ -18,6 +18,8 @@
 
 ::: dirty_equals.IsIP
 
+::: dirty_equals.IsMAC
+
 ::: dirty_equals.IsDataclassType
 
 ::: dirty_equals.IsDataclass

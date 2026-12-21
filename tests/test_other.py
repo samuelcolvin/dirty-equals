@@ -16,6 +16,7 @@ from dirty_equals import (
     IsInt,
     IsIP,
     IsJson,
+    IsMAC,
     IsPartialDataclass,
     IsStr,
     IsStrictDataclass,
@@ -246,6 +247,48 @@ def test_not_ip_repr():
 def test_ip_bad_netmask():
     with pytest.raises(TypeError, match='To check the netmask you must specify the IP version'):
         IsIP(netmask='255.255.255.0')
+
+
+@pytest.mark.parametrize(
+    'other',
+    [
+        '00:1a:2b:3c:4d:5e',
+        '00:1A:2B:3C:4D:5E',
+        '00-1a-2b-3c-4d-5e',
+        '001a.2b3c.4d5e',
+    ],
+)
+def test_is_mac_true(other):
+    assert other == IsMAC
+    assert other == IsMAC()
+
+
+@pytest.mark.parametrize(
+    'other',
+    [
+        'foobar',
+        '',
+        None,
+        123,
+        '001a2b3c4d5e',
+        '00:1a:2b:3c:4d',
+        '00:1a:2b:3c:4d:5e:6f',
+        '00:1a:2b:3c:4d:5g',
+        '00:1a-2b:3c-4d:5e',
+        '001a.2b3c:4d5e',
+        '00:1a:2b:3c:4d:5e\n',
+        '٠٠:1a:2b:3c:4d:5e',
+    ],
+)
+def test_is_mac_false(other):
+    assert other != IsMAC
+
+
+def test_is_mac_repr():
+    is_mac = IsMAC()
+    with pytest.raises(AssertionError):
+        assert '123' == is_mac
+    assert str(is_mac) == 'IsMAC()'
 
 
 @pytest.mark.parametrize(
