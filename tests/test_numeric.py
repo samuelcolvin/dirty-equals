@@ -1,3 +1,5 @@
+from decimal import Decimal, FloatOperation, localcontext
+
 import pytest
 
 from dirty_equals import (
@@ -74,6 +76,10 @@ def test_dirty_equals(other, dirty):
     [
         (1.0, IsInt),
         (1.2, IsInt),
+        (float('inf'), IsApprox(5.0)),
+        (float('-inf'), IsFloat(approx=5.0)),
+        (Decimal('Infinity'), IsApprox(Decimal('5'))),
+        (5.0, IsApprox(float('inf'), delta=float('inf'))),
         (1, IsInt(exactly=2)),
         (True, IsInt),
         (False, IsInt),
@@ -114,6 +120,14 @@ def test_dirty_equals(other, dirty):
 )
 def test_dirty_not_equals(other, dirty):
     assert other != dirty
+
+
+def test_approx_large_finite_decimal():
+    value = Decimal('1e1000')
+    with localcontext() as ctx:
+        ctx.clear_flags()
+        assert value == IsApprox(value)
+        assert not ctx.flags[FloatOperation]
 
 
 def test_invalid_approx_gt():
