@@ -27,6 +27,12 @@ AnyNumber = Union[int, float, Decimal]
 N = TypeVar('N', int, float, Decimal, date, datetime, AnyNumber)
 
 
+def _is_infinite(value: Any) -> bool:
+    if isinstance(value, Decimal):
+        return value.is_infinite()
+    return isinstance(value, float) and math.isinf(value)
+
+
 class IsNumeric(DirtyEquals[N]):
     """
     Base class for all numeric types, `IsNumeric` implements approximate and inequality comparisons,
@@ -143,6 +149,9 @@ class IsNumeric(DirtyEquals[N]):
             return True
 
     def approx_equals(self, other: Any, delta: Any) -> bool:
+        # An infinite operand can produce both an infinite difference and delta.
+        if _is_infinite(other) or _is_infinite(self.approx):
+            return False
         return abs(self.approx - other) <= delta
 
 
