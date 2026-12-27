@@ -494,8 +494,9 @@ class IsDataclass(DirtyEquals[Any]):
             try:
                 other_dict[field.name] = getattr(other, field.name)
             except AttributeError:
+                if field.init:
+                    raise
                 # An init=False field can remain unset until it is populated.
-                continue
         return other_dict == IsDict(self._repr_kwargs).settings(strict=self.strict, partial=self.partial)
 
 

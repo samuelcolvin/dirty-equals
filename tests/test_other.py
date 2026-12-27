@@ -422,6 +422,19 @@ def test_is_partial_dataclass_with_unset_field():
     assert record == IsDataclass(value=5, derived=10)
 
 
+def test_is_partial_dataclass_with_missing_init_field():
+    @dataclass
+    class Record:
+        value: int
+        required: int
+
+    record = Record(value=5, required=10)
+    del record.required
+
+    with pytest.raises(AttributeError, match='required'):
+        record == IsPartialDataclass(value=5)
+
+
 @pytest.mark.parametrize(
     'other,dirty',
     [
