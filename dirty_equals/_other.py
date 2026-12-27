@@ -489,7 +489,14 @@ class IsDataclass(DirtyEquals[Any]):
         Remark that if this method is called, then `other` is an instance of a dataclass, therefore we can use
         `dataclasses.fields` to get its fields. We use a shallow conversion to preserve nested dataclass instances.
         """
-        other_dict = {field.name: getattr(other, field.name) for field in fields(other)}
+        other_dict = {}
+        for field in fields(other):
+            try:
+                other_dict[field.name] = getattr(other, field.name)
+            except AttributeError:
+                if field.init:
+                    raise
+                # An init=False field can remain unset until it is populated.
         return other_dict == IsDict(self._repr_kwargs).settings(strict=self.strict, partial=self.partial)
 
 

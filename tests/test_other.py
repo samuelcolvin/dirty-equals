@@ -1,6 +1,6 @@
 import sys
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum, auto
 from hashlib import md5, sha1, sha256
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network
@@ -405,6 +405,34 @@ def test_is_dataclass_false(other, dirty):
 
 def test_is_dataclass_nested():
     assert person == IsDataclass(name='Alice', address=IsDataclass(street='123 Main St', zip_code='12345'))
+
+
+def test_is_partial_dataclass_with_unset_field():
+    @dataclass
+    class Record:
+        value: int
+        derived: int = field(init=False)
+
+    record = Record(value=5)
+
+    assert record == IsPartialDataclass(value=5)
+    assert record != IsPartialDataclass(derived=IsInt)
+
+    record.derived = 10
+    assert record == IsDataclass(value=5, derived=10)
+
+
+def test_is_partial_dataclass_with_missing_init_field():
+    @dataclass
+    class Record:
+        value: int
+        required: int
+
+    record = Record(value=5, required=10)
+    del record.required
+
+    with pytest.raises(AttributeError, match='required'):
+        record == IsPartialDataclass(value=5)
 
 
 @pytest.mark.parametrize(
