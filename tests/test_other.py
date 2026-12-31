@@ -144,6 +144,13 @@ def test_is_json_kwargs():
     assert '{"a": 1, "b": 3}' != IsJson(a=1, b=2)
 
 
+@pytest.mark.parametrize('expected', [{'a': 1, 'b': 2}, {'content-type': 'text/plain'}])
+def test_is_json_kwargs_repr(expected):
+    is_json = IsJson(**expected)
+    assert '{}' != is_json
+    assert repr(is_json) == f'IsJson({expected!r})'
+
+
 def test_is_json_specific_false():
     is_json = IsJson([1, 2, 3])
     with pytest.raises(AssertionError):
